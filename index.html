@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Life Organizer — Calendar, Shopping & Bills</title>
+<!-- Android PWA / installable app -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6366f1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Life Organizer">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>try{if(localStorage.getItem('lifeOrganizer_theme')==='dark'||(!localStorage.getItem('lifeOrganizer_theme')&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+<style>
+  :root{
+    --bg:#f4f5fb; --card:#ffffff; --ink:#1e2235; --muted:#6b7280;
+    --primary:#6366f1; --primary-dark:#4f46e5; --teal:#14b8a6;
+    --danger:#ef4444; --amber:#f59e0b; --green:#22c55e;
+    --line:#e5e7eb; --radius:16px; --shadow:0 4px 20px rgba(30,34,53,.07);
+    --input-bg:#ffffff; --label:#374151; --hover:#eef2ff;
+  }
+  html.dark{
+    --bg:#0f1117; --card:#1a1d2e; --ink:#e8eaf6; --muted:#9ca3af;
+    --line:#2a2e45; --shadow:0 4px 20px rgba(0,0,0,.45);
+    --input-bg:#23263d; --label:#c7cad9; --hover:#23263d;
+  }
+  html.dark .item, html.dark .day, html.dark input, html.dark select, html.dark textarea,
+  html.dark .filters button{background:var(--input-bg);color:var(--ink)}
+  html.dark label{color:var(--label)}
+  html.dark .day:hover, html.dark .day.today{background:var(--hover)}
+  html.dark .day.other{background:#151827}
+  html.dark .btn-ghost{background:#2a2e45;color:#e8eaf6}
+  html.dark .btn-light{background:#2a2e45;color:#c7d2fe}
+  html.dark .btn-danger{background:#450a0a;color:#fca5a5}
+  html.dark .progress{background:#2a2e45}
+  html.dark input::placeholder, html.dark textarea::placeholder{color:#6b7280}
+  html.dark .ev{opacity:.92}
+  .theme-btn{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.18);color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;cursor:pointer;font-size:14px;white-space:nowrap}
+  .theme-btn:hover{filter:brightness(1.12)}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:linear-gradient(135deg,#6366f1,#8b5cf6 55%,#ec4899);color:#fff;padding:22px 18px 18px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:28px;letter-spacing:-.02em}
+  .subtitle{opacity:.92;margin-top:4px;font-size:14px}
+  .today-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);padding:10px 14px;border-radius:12px;text-align:center;min-width:130px}
+  .today-badge b{font-size:20px;display:block}
+  .today-badge span{font-size:12px;opacity:.9;text-transform:uppercase;letter-spacing:.06em}
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  nav button{border:0;background:rgba(255,255,255,.16);color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer;font-size:14px}
+  nav button.active{background:#fff;color:var(--primary-dark)}
+  nav button:hover{filter:brightness(1.08)}
+  main{padding:20px 0 40px}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;border:1px solid var(--line)}
+  .grid-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .stat .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+  .stat .value{font-size:26px;font-weight:800;margin-top:6px}
+  .stat .hint{color:var(--muted);font-size:13px;margin-top:4px}
+  .cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  h2{margin:0 0 12px;font-size:18px}
+  h3{margin:0 0 10px;font-size:15px}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .item{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .item.done{opacity:.6} .item.done .name{text-decoration:line-through}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .pill.red{background:#fee2e2;color:#991b1b} .pill.amber{background:#fef3c7;color:#92400e}
+  .pill.green{background:#dcfce7;color:#166534} .pill.gray{background:#e5e7eb;color:#374151}
+  .pill.indigo{background:#e0e7ff;color:#3730a3} .pill.teal{background:#ccfbf1;color:#115e59}
+  .btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;font-size:14px}
+  .btn-primary{background:var(--primary);color:#fff} .btn-primary:hover{background:var(--primary-dark)}
+  .btn-teal{background:var(--teal);color:#fff} .btn-light{background:#eef2ff;color:var(--primary-dark)}
+  .btn-danger{background:#fee2e2;color:#991b1b} .btn-ghost{background:#f3f4f6;color:#374151}
+  .btn-sm{padding:7px 10px;font-size:13px;border-radius:8px}
+  form{display:grid;gap:10px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+  input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff;color:var(--ink)}
+  input:focus,select:focus,textarea:focus{outline:2px solid #c7d2fe;border-color:var(--primary)}
+  label{font-size:13px;font-weight:700;color:#374151;display:block;margin-bottom:5px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .filters{display:flex;gap:6px;flex-wrap:wrap}
+  .filters button{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:999px;cursor:pointer;font-weight:600;font-size:13px}
+  .filters button.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .progress{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--teal),var(--primary));width:0%}
+  /* Calendar */
+  .cal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .cal-head h2{margin:0;font-size:20px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow{text-align:center;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;padding:6px 0}
+  .day{min-height:92px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff;cursor:pointer;text-align:left}
+  .day:hover{border-color:#c7d2fe;background:#eef2ff}
+  .day.other{opacity:.45;background:#f9fafb}
+  .day.today{border:2px solid var(--primary);background:#eef2ff}
+  .day.selected{outline:3px solid #fbbf24;outline-offset:1px}
+  .day .num{font-weight:800;font-size:14px}
+  .ev{font-size:11px;line-height:1.3;margin-top:5px;padding:3px 6px;border-radius:6px;background:#e0e7ff;color:#3730a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev.teal{background:#ccfbf1;color:#115e59} .ev.pink{background:#fce7f3;color:#9d174d}
+  .ev.amber{background:#fef3c7;color:#92400e} .ev.green{background:#dcfce7;color:#166534}
+  .empty{border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted)}
+  footer{padding:18px 0 30px;color:var(--muted);font-size:13px;text-align:center}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;z-index:50}
+  .section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .section-head h2{margin:0}
+  .actions{display:flex;gap:6px;flex-wrap:wrap}
+  @media(max-width:900px){.grid-stats{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}.day{min-height:74px}.row3{grid-template-columns:1fr}}
+  @media(max-width:560px){.grid-stats{grid-template-columns:1fr}.row{grid-template-columns:1fr}h1{font-size:24px}}
+  @media print{header,nav,.no-print{display:none!important} body{background:#fff} .card{box-shadow:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>🏠 Life Organizer</h1>
+        <div class="subtitle">Calendar • Shopping List • Bills & Payments — all in one place</div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+        <button id="themeToggle" class="theme-btn" aria-label="Toggle dark mode">🌙 Dark</button>
+        <div class="today-badge"><span id="todayLabel">Today</span><b id="todayDate">—</b></div>
+      </div>
+    </div>
+    <nav>
+      <button data-view="dashboard" class="active">🏠 Dashboard</button>
+      <button data-view="calendar">📅 Calendar</button>
+      <button data-view="shopping">🛒 Shopping List</button>
+      <button data-view="bills">💳 Bills & Payments</button>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap" id="installBanner" style="display:none;margin-top:14px">
+  <div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid #6366f1">
+    <div style="display:flex;gap:12px;align-items:center">
+      <img src="icons/icon-192.png" alt="App icon" style="width:52px;height:52px;border-radius:12px">
+      <div><b>📲 Install Life Organizer on your phone</b><div class="small muted">Add it to your home screen — works offline, like a real app.</div></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="installBtn">⬇ Install App</button>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('installBanner').style.display='none'">Later</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- DASHBOARD -->
+  <section id="view-dashboard">
+    <div class="grid-stats">
+      <div class="card stat"><div class="label">💸 Bills due this month</div><div class="value" id="statMonthBills">$0</div><div class="hint" id="statMonthHint">Unpaid</div></div>
+      <div class="card stat"><div class="label">⏰ Next bill</div><div class="value" id="statNextBill" style="font-size:20px">—</div><div class="hint" id="statNextBillHint">No bills</div></div>
+      <div class="card stat"><div class="label">🛒 Shopping left</div><div class="value" id="statShopping">0</div><div class="hint" id="statShoppingHint">items to buy</div></div>
+      <div class="card stat"><div class="label">📅 Events (7 days)</div><div class="value" id="statEvents">0</div><div class="hint" id="statEventsHint">upcoming</div></div>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <div class="section-head"><h2>💳 Upcoming Bills</h2><button class="btn btn-light btn-sm" onclick="showView('bills')">View all</button></div>
+        <div id="dashBills" class="list"></div>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>📅 Upcoming Events</h2><button class="btn btn-light btn-sm" onclick="showView('calendar')">Open calendar</button></div>
+        <div id="dashEvents" class="list"></div>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>🛒 Shopping</h2><button class="btn btn-light btn-sm" onclick="showView('shopping')">Open list</button></div>
+        <form id="quickShopForm" style="margin-bottom:12px">
+          <div style="display:flex;gap:8px"><input id="quickShopInput" placeholder="Quick add: Milk, Eggs..." required><button class="btn btn-teal">Add</button></div>
+        </form>
+        <div id="dashShopping" class="list"></div>
+      </div>
+    </div>
+
+    <div class="card no-print" style="margin-bottom:14px">
+      <div class="section-head"><h2>🔔 Bill &amp; event reminders</h2></div>
+      <p class="small muted">Get a reminder at 8:00 a.m. the day before and the day of each unpaid bill and calendar event, even when the app is closed.</p>
+      <p class="small muted">Uses your phone’s time zone when the app last synced. Your server receives entry dates and anonymous IDs, but not names or notes. Internet, notification permission, and an always-running server are required. Delivery can be delayed by your device or network.</p>
+      <div class="actions">
+        <button id="enableReminders" class="btn btn-primary btn-sm" type="button">🔔 Enable reminders</button>
+        <button id="testReminders" class="btn btn-light btn-sm" type="button">Send test</button>
+        <button id="disableReminders" class="btn btn-ghost btn-sm" type="button">Turn off</button>
+      </div>
+      <p id="reminderStatus" class="small muted" role="status" aria-live="polite" style="margin:10px 0 0">Reminders are off.</p>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>⚠️ Needs attention</h2>
+      <div id="alerts" class="list"></div>
+    </div>
+  </section>
+
+  <!-- CALENDAR -->
+  <section id="view-calendar" hidden>
+    <div class="card">
+      <div class="cal-head">
+        <h2 id="calTitle">Calendar</h2>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" onclick="changeMonth(-1)">← Prev</button>
+          <button class="btn btn-light btn-sm" onclick="goToday()">Today</button>
+          <button class="btn btn-ghost btn-sm" onclick="changeMonth(1)">Next →</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <p class="small muted" style="margin-top:10px">Select a day to see its bills and events, or add a new one below. 💳 marks a bill; ✓ means paid.</p>
+      <h3 id="selectedDayTitle" style="margin:16px 0 10px">Selected day</h3>
+      <div id="selectedDayList" class="list"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px" class="cols" id="calBottom">
+      <div class="card">
+        <h2>Add Event</h2>
+        <form id="eventForm">
+          <div><label>Event title *</label><input id="evTitle" required placeholder="e.g. Dentist, Birthday, Work shift"></div>
+          <div class="row">
+            <div><label>Date *</label><input id="evDate" type="date" required></div>
+            <div><label>Time</label><input id="evTime" type="time"></div>
+          </div>
+          <div><label>Color</label>
+            <select id="evColor"><option value="indigo">🔵 Blue</option><option value="teal">🟢 Teal</option><option value="pink">🌸 Pink</option><option value="amber">🟡 Yellow</option><option value="green">✅ Green</option></select>
+          </div>
+          <div><label>Notes</label><textarea id="evNotes" rows="2" placeholder="Optional notes..."></textarea></div>
+          <button class="btn btn-primary">＋ Add to Calendar</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Upcoming Events</h2>
+        <div id="eventList" class="list"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>💳 Add a Bill to Calendar</h2>
+      <p class="small muted">Select a day on the calendar or choose a due date below. The bill will appear here and in Bills &amp; Payments.</p>
+      <form id="calBillForm">
+        <div class="row">
+          <div><label for="calBillName">Bill name *</label><input id="calBillName" required placeholder="e.g. Electricity, Rent"></div>
+          <div><label for="calBillAmount">Amount ($) *</label><input id="calBillAmount" type="number" step="0.01" min="0" required placeholder="0.00"></div>
+        </div>
+        <div class="row3">
+          <div><label for="calBillDue">Due date *</label><input id="calBillDue" type="date" required></div>
+          <div><label for="calBillCat">Category</label><select id="calBillCat"><option>Utilities</option><option>Rent</option><option>Phone &amp; Internet</option><option>Insurance</option><option>Subscriptions</option><option>Credit Card</option><option>Other</option></select></div>
+          <div><label for="calBillRepeat">Repeats</label><select id="calBillRepeat"><option value="none">Does not repeat</option><option value="weekly">Weekly — every 7 days</option><option value="biweekly">Every 2 weeks</option><option value="semimonthly">Twice a month — 1st &amp; 15th</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select><div class="small muted">The next bill is added when this one is marked paid.</div></div>
+        </div>
+        <div><label for="calBillNotes">Notes</label><input id="calBillNotes" placeholder="Optional"></div>
+        <button class="btn btn-primary" type="submit">＋ Add Bill</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- SHOPPING -->
+  <section id="view-shopping" hidden>
+    <div class="card" style="margin-bottom:14px">
+      <div class="section-head"><h2>🛒 Shopping List</h2>
+        <div class="actions no-print">
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ Print list</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearDone()">Clear checked</button>
+        </div>
+      </div>
+      <div class="progress" style="margin-bottom:8px"><div id="shopProgress"></div></div>
+      <p class="small muted" id="shopProgressText" style="margin:0 0 14px">0%</p>
+      <form id="shopForm">
+        <div class="row3">
+          <div><label>Item *</label><input id="shopName" required placeholder="e.g. Chicken breast"></div>
+          <div><label>Qty</label><input id="shopQty" placeholder="1 kg / 2" value="1"></div>
+          <div><label>Category</label>
+            <select id="shopCat"><option>Other</option><option>Produce</option><option>Dairy & Eggs</option><option>Meat & Seafood</option><option>Bakery</option><option>Pantry</option><option>Frozen</option><option>Drinks</option><option>Household</option></select>
+          </div>
+        </div>
+        <button class="btn btn-teal">＋ Add Item</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="filters" id="shopFilters">
+          <button data-f="all" class="active">All</button><button data-f="todo">To buy</button><button data-f="done">Bought ✓</button>
+        </div>
+        <input id="shopSearch" placeholder="🔍 Search..." style="max-width:220px">
+      </div>
+      <div id="shopList" class="list"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="section-head"><h2>🍳 Recipe List</h2><span class="small muted">See what you need to buy for each recipe</span></div>
+      <div class="no-print" style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:18px">
+        <h3 style="margin:0 0 8px">📷 Find a recipe from a food photo</h3>
+        <p class="small muted" style="margin:0 0 10px">Use Google Lens to identify a dish, then search the web for its recipe. This opens Google outside the app and needs an internet connection.</p>
+        <ol class="small" style="padding-left:20px;margin:0 0 12px;line-height:1.6">
+          <li>Open Google below, then tap the <b>Lens camera icon</b> in the search bar.</li>
+          <li>Take a photo of the food or choose an existing photo. Ask Lens for the dish name or add the word <b>recipe</b> to the image search.</li>
+          <li>Open a recipe result, then use Share → Life Organizer to import it. You can also search by dish name or paste the recipe link into the importer below.</li>
+        </ol>
+        <a class="btn btn-primary btn-sm" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">📷 Open Google for Lens</a>
+        <form id="photoRecipeSearch" action="https://www.google.com/search" method="get" target="_blank" style="margin-top:14px">
+          <label for="photoDishName">Dish name from Lens</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="photoDishName" required placeholder="e.g. chicken stir-fry" style="flex:1;min-width:160px">
+            <input id="photoRecipeQuery" name="q" type="hidden">
+            <button class="btn btn-teal btn-sm" type="submit">🔍 Search recipes</button>
+          </div>
+        </form>
+        <p class="small muted" style="margin:10px 0 0">Google processes the photo you choose to search. Photo identification can be wrong, so check the results.</p>
+      </div>
+      <div class="no-print" style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:18px">
+        <h3 style="margin:0 0 8px">📥 Import a recipe from the web</h3>
+        <p class="small muted">On Android, open a recipe page from Lens, then tap <b>Share → Life Organizer</b>. The app will try to import its ingredients automatically. You can also paste a recipe link below.</p>
+        <form id="importRecipeForm">
+          <label for="importRecipeUrl">Recipe page link</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="importRecipeUrl" type="url" required placeholder="https://example.com/recipe" style="flex:1;min-width:180px">
+            <button id="importRecipeButton" type="submit" class="btn btn-teal btn-sm">Import recipe</button>
+          </div>
+        </form>
+        <p id="importRecipeStatus" role="status" aria-live="polite" class="small muted" style="margin:10px 0 0">Requires internet and a running Life Organizer import server. Some recipe websites don't provide ingredients in a format the app can read.</p>
+        <p class="small muted" style="margin:8px 0 0">The recipe link is sent to the app's server and the recipe website. Always check the imported ingredients and quantities.</p>
+      </div>
+      <form id="recipeForm" style="margin-bottom:14px">
+        <div><label>Recipe name *</label><input id="recipeName" required placeholder="e.g. Chicken Stir-Fry"></div>
+        <div><label>Ingredients — one per line (add qty after | )</label>
+          <textarea id="recipeIngredients" rows="5" required placeholder="Chicken breast | 500 g&#10;Rice | 2 cups&#10;Soy sauce | 1 bottle&#10;Broccoli"></textarea>
+          <div class="small muted" style="margin-top:4px">Ingredient names are matched to the shopping list ignoring capitalization. Quantities are not compared or combined; check them yourself. Mark ingredients you already have below.</div>
+        </div>
+        <button id="recipeSaveButton" class="btn btn-primary">＋ Add Recipe</button> <button id="recipeCancelEdit" type="button" class="btn btn-ghost" hidden onclick="cancelRecipeEdit()">Cancel edit</button>
+      </form>
+      <div id="recipeList" class="list"></div>
+    </div>
+  </section>
+
+  <!-- BILLS -->
+  <section id="view-bills" hidden>
+    <div class="grid-stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="card stat"><div class="label">Due this month (unpaid)</div><div class="value" id="billMonthTotal">$0</div><div class="hint" id="billMonthCount">0 bills</div></div>
+      <div class="card stat"><div class="label">Overdue</div><div class="value" id="billOverdueTotal" style="color:var(--danger)">$0</div><div class="hint" id="billOverdueCount">0 bills</div></div>
+      <div class="card stat"><div class="label">Paid this month</div><div class="value" id="billPaidTotal" style="color:var(--green)">$0</div><div class="hint" id="billPaidCount">0 bills</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h2>📊 Your Bill Totals</h2>
+      <div class="grid-stats" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+        <div class="stat"><div class="label">Weekly — next 7 days</div><div class="value" id="billWeeklyTotal">$0</div><div class="hint" id="billWeeklyCount">0 bills</div></div>
+        <div class="stat"><div class="label">Bi-weekly — next 14 days</div><div class="value" id="billBiweeklyTotal">$0</div><div class="hint" id="billBiweeklyCount">0 bills</div></div>
+        <div class="stat"><div class="label">Monthly — this month</div><div class="value" id="billMonthlyTotal">$0</div><div class="hint" id="billMonthlyCount">0 bills</div></div>
+        <div class="stat"><div class="label">Next 30 days</div><div class="value" id="billNext30Total">$0</div><div class="hint" id="billNext30Count">0 bills</div></div>
+      </div>
+      <h3>↻ Recurring bills — estimated cost</h3>
+      <div id="recurringBreakdown" class="list"></div>
+      <p class="small muted" style="margin-top:10px">Estimated monthly total turns weekly, bi-weekly and yearly bills into a monthly amount so you can budget easily.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h2>Add a Bill</h2>
+      <form id="billForm">
+        <div class="row">
+          <div><label>Bill name *</label><input id="billName" required placeholder="e.g. Electric bill, Rent, Netflix"></div>
+          <div><label>Amount ($) *</label><input id="billAmount" type="number" step="0.01" min="0" required placeholder="0.00"></div>
+        </div>
+        <div class="row3">
+          <div><label>Due date *</label><input id="billDue" type="date" required></div>
+          <div><label>Category</label><select id="billCat"><option>Utilities</option><option>Rent</option><option>Phone & Internet</option><option>Insurance</option><option>Subscriptions</option><option>Credit Card</option><option>Other</option></select></div>
+          <div><label>Repeats</label><select id="billRepeat"><option value="none">Does not repeat</option><option value="weekly">Weekly — every 7 days</option><option value="biweekly">Every 2 weeks — twice a month</option><option value="semimonthly">Twice a month — 1st &amp; 15th</option><option value="monthly">Monthly — once a month</option><option value="yearly">Yearly — once a year</option></select><div class="small muted" style="margin-top:4px">When you mark it paid, the next one is added automatically.</div></div>
+        </div>
+        <div><label>Notes (account #, etc.)</label><input id="billNotes" placeholder="Optional"></div>
+        <button class="btn btn-primary">＋ Add Bill</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="filters" id="billFilters">
+          <button data-f="all" class="active">All</button><button data-f="unpaid">Unpaid</button><button data-f="paid">Paid ✓</button><button data-f="overdue">Overdue</button>
+        </div>
+        <input id="billSearch" placeholder="🔍 Search bills..." style="max-width:220px">
+      </div>
+      <div id="billList" class="list"></div>
+    </div>
+  </section>
+
+  <footer>
+    Your data is saved automatically in this browser (localStorage). &nbsp;•&nbsp;
+    <button class="btn btn-ghost btn-sm" onclick="exportData()">⬇ Export backup</button>
+    <button class="btn btn-ghost btn-sm" onclick="document.getElementById('backupFile').click()">⬆ Import backup</button>
+    <input id="backupFile" type="file" accept="application/json,.json" hidden style="display:none">
+    <button class="btn btn-ghost btn-sm" onclick="resetDemo()">↺ Restore demo data</button>
+    <button class="btn btn-danger btn-sm" onclick="clearAll()">🗑 Clear everything</button>
+  </footer>
+</main>
+<div id="toast"></div>
+
+<script>
+const LS_KEY='lifeOrganizer_v1';
+const $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const money=n=>'$'+Number(n||0).toFixed(2);
+function pad(n){return String(n).padStart(2,'0')}
+function toStr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parseDate(s){const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}
+function todayStr(){return toStr(new Date())}
+function addDaysStr(s,n){const d=parseDate(s);d.setDate(d.getDate()+n);return toStr(d)}
+function fmtDate(s){if(!s)return'';const d=parseDate(s);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}
+function daysUntil(s){const t=parseDate(todayStr()),d=parseDate(s);return Math.round((d-t)/86400000)}
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function seed(){
+  const t=todayStr();
+  return {
+    events:[
+      {id:uid(),title:'Dentist appointment',date:t,time:'10:00',color:'teal',notes:'Bring insurance card'},
+      {id:uid(),title:'Lunch with Sarah',date:addDaysStr(t,1),time:'12:30',color:'pink',notes:''},
+      {id:uid(),title:'Pay rent — transfer',date:addDaysStr(t,3),time:'09:00',color:'amber',notes:''},
+      {id:uid(),title:'Grocery run',date:addDaysStr(t,5),time:'',color:'green',notes:'Check flyers first'},
+      {id:uid(),title:'Mom’s birthday 🎂',date:addDaysStr(t,9),time:'18:00',color:'pink',notes:'Buy gift'},
+    ],
+    shopping:[
+      {id:uid(),name:'Chicken breast',qty:'1 kg',cat:'Meat & Seafood',done:false},
+      {id:uid(),name:'Milk',qty:'2 L',cat:'Dairy & Eggs',done:false},
+      {id:uid(),name:'Eggs',qty:'1 dozen',cat:'Dairy & Eggs',done:false},
+      {id:uid(),name:'Apples',qty:'6',cat:'Produce',done:true},
+      {id:uid(),name:'Bread',qty:'1 loaf',cat:'Bakery',done:false},
+      {id:uid(),name:'Cheese',qty:'400 g',cat:'Dairy & Eggs',done:false},
+      {id:uid(),name:'Coffee',qty:'1 bag',cat:'Pantry',done:true},
+      {id:uid(),name:'Toilet paper',qty:'12 pack',cat:'Household',done:false},
+    ],
+    bills:[
+      {id:uid(),name:'Electric bill',amount:86.40,due:addDaysStr(t,4),cat:'Utilities',repeat:'monthly',paid:false,notes:'Acct #1234'},
+      {id:uid(),name:'Internet',amount:69.99,due:addDaysStr(t,9),cat:'Phone & Internet',repeat:'monthly',paid:false,notes:''},
+      {id:uid(),name:'Phone plan',amount:55.00,due:addDaysStr(t,14),cat:'Phone & Internet',repeat:'monthly',paid:false,notes:''},
+      {id:uid(),name:'Rent',amount:1200,due:addDaysStr(t,1),cat:'Rent',repeat:'monthly',paid:false,notes:'Due 1st'},
+      {id:uid(),name:'Gym membership',amount:39.99,due:addDaysStr(t,-2),cat:'Subscriptions',repeat:'monthly',paid:false,notes:'Overdue example'},
+      {id:uid(),name:'Netflix',amount:16.99,due:addDaysStr(t,-5),cat:'Subscriptions',repeat:'monthly',paid:true,paidDate:addDaysStr(t,-6),notes:''},
+    ],
+    recipes:[
+      {id:uid(),name:'Spaghetti Bolognese',ingredients:[{name:'Spaghetti',qty:'500 g'},{name:'Ground beef',qty:'500 g'},{name:'Tomato sauce',qty:'1 jar'},{name:'Cheese',qty:'100 g'},{name:'Garlic',qty:'3 cloves'}]},
+      {id:uid(),name:'Chicken Stir-Fry',ingredients:[{name:'Chicken breast',qty:'500 g'},{name:'Rice',qty:'2 cups'},{name:'Soy sauce',qty:'1 bottle'},{name:'Broccoli',qty:'1 head'},{name:'Garlic',qty:'2 cloves'}]},
+      {id:uid(),name:'Pancakes',ingredients:[{name:'Milk',qty:'1 cup'},{name:'Eggs',qty:'2'},{name:'Flour',qty:'1 cup'},{name:'Sugar',qty:'2 tbsp'},{name:'Butter',qty:'50 g'}]},
+    ]
+  }
+}
+let state;
+try{ state=JSON.parse(localStorage.getItem(LS_KEY))||seed(); }catch(e){ state=seed(); }
+if(!state.events) state=seed();
+if(!Array.isArray(state.recipes)) state.recipes=[];
+function save(){ localStorage.setItem(LS_KEY,JSON.stringify(state)); scheduleReminderSync(); }
+
+let currentView='dashboard';
+let calCursor=new Date(); calCursor.setDate(1);
+let selectedDate=todayStr();
+let shopFilter='all', billFilter='all';
+
+function showView(v){
+  currentView=v;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  ['dashboard','calendar','shopping','bills'].forEach(x=>$('view-'+x).hidden=(x!==v));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+
+function billStatus(b){
+  if(b.paid) return {label:'Paid ✓',cls:'green'};
+  const d=daysUntil(b.due);
+  if(d<0) return {label:`Overdue ${-d}d`,cls:'red'};
+  if(d===0) return {label:'Due today',cls:'red'};
+  if(d<=7) return {label:`Due in ${d}d`,cls:'amber'};
+  return {label:fmtDate(b.due),cls:'gray'};
+}
+function repeatLabel(r){
+  return {weekly:'Weekly',biweekly:'Every 2 weeks',semimonthly:'Twice a month (1st & 15th)',monthly:'Monthly',yearly:'Yearly'}[r]||r;
+}
+function nextDueDate(dueStr, repeat){
+  const d=parseDate(dueStr);
+  if(repeat==='weekly') d.setDate(d.getDate()+7);
+  else if(repeat==='biweekly') d.setDate(d.getDate()+14);
+  else if(repeat==='semimonthly'){
+    if(d.getDate()<15) d.setDate(15);
+    else { d.setMonth(d.getMonth()+1); d.setDate(1); }
+  }
+  else if(repeat==='monthly') d.setMonth(d.getMonth()+1);
+  else if(repeat==='yearly') d.setFullYear(d.getFullYear()+1);
+  else return null;
+  return toStr(d);
+}
+function sortedBills(){ return [...state.bills].sort((a,b)=> (a.paid-b.paid) || a.due.localeCompare(b.due)); }
+function sortedEvents(){ return [...state.events].sort((a,b)=> (a.date+a.time).localeCompare(b.date+b.time)); }
+
+function renderDashboard(){
+  const now=new Date(), ym=toStr(now).slice(0,7);
+  const unpaidMonth=state.bills.filter(b=>!b.paid && b.due.startsWith(ym));
+  const overdue=state.bills.filter(b=>!b.paid && daysUntil(b.due)<0);
+  const next=sortedBills().find(b=>!b.paid);
+  const todo=state.shopping.filter(s=>!s.done);
+  const in7=state.events.filter(e=>{const d=daysUntil(e.date);return d>=0&&d<=7});
+  $('statMonthBills').textContent=money(unpaidMonth.reduce((s,b)=>s+Number(b.amount),0));
+  const _unpaid=state.bills.filter(b=>!b.paid);
+  const _sum=l=>l.reduce((s,b)=>s+Number(b.amount),0);
+  const _w=_sum(_unpaid.filter(b=>{const d=daysUntil(b.due);return d>=0&&d<=7}));
+  const _bw=_sum(_unpaid.filter(b=>{const d=daysUntil(b.due);return d>=0&&d<=14}));
+  $('statMonthHint').textContent=`${unpaidMonth.length} unpaid this month • Weekly: ${money(_w)} • Bi-weekly: ${money(_bw)}`;
+  $('statNextBill').textContent=next?next.name:'—';
+  $('statNextBillHint').textContent=next?money(next.amount)+' • '+fmtDate(next.due):'No upcoming bills';
+  $('statShopping').textContent=todo.length;
+  $('statShoppingHint').textContent=state.shopping.length?`${state.shopping.length-todo.length} bought • ${todo.length} left`:'List is empty';
+  $('statEvents').textContent=in7.length;
+  $('statEventsHint').textContent=in7.length?'in the next 7 days':'nothing coming up';
+
+  $('dashBills').innerHTML=sortedBills().filter(b=>!b.paid).slice(0,5).map(b=>{
+    const st=billStatus(b);
+    return `<div class="item"><div><div style="font-weight:700">${esc(b.name)}</div><div class="small muted">${fmtDate(b.due)} • ${esc(b.cat)}</div></div><div style="text-align:right"><b>${money(b.amount)}</b><br><span class="pill ${st.cls}">${st.label}</span></div></div>`;
+  }).join('')||'<div class="empty">No unpaid bills 🎉</div>';
+
+  $('dashEvents').innerHTML=sortedEvents().filter(e=>daysUntil(e.date)>=-0).slice(0,5).map(e=>`
+    <div class="item"><div><div style="font-weight:700">${esc(e.title)}</div><div class="small muted">${fmtDate(e.date)}${e.time?' • '+esc(e.time):''}</div></div><span class="pill ${e.color==='teal'?'teal':e.color==='pink'?'indigo':e.color==='amber'?'amber':e.color==='green'?'green':'indigo'}">${daysUntil(e.date)===0?'Today':daysUntil(e.date)===1?'Tomorrow':'In '+daysUntil(e.date)+'d'}</span></div>`).join('')||'<div class="empty">No upcoming events</div>';
+
+  $('dashShopping').innerHTML=state.shopping.slice(0,5).map(s=>`
+    <div class="item ${s.done?'done':''}"><div><span class="name" style="font-weight:600">${esc(s.name)}</span> <span class="small muted">× ${esc(s.qty)}</span><div class="small muted">${esc(s.cat)}</div></div><button class="btn ${s.done?'btn-ghost':'btn-teal'} btn-sm" onclick="toggleShop('${s.id}')">${s.done?'↩ Undo':'✓ Bought'}</button></div>`).join('')||'<div class="empty">Shopping list is empty</div>';
+
+  const alerts=[];
+  overdue.forEach(b=>alerts.push(`<div class="item"><div>🔴 <b>${esc(b.name)}</b> is overdue — ${money(b.amount)} was due ${fmtDate(b.due)}</div><button class="btn btn-primary btn-sm" onclick="markPaid('${b.id}')">Mark paid</button></div>`));
+  sortedBills().filter(b=>!b.paid&&daysUntil(b.due)>=0&&daysUntil(b.due)<=3).forEach(b=>alerts.push(`<div class="item"><div>🟡 <b>${esc(b.name)}</b> due ${daysUntil(b.due)===0?'today':'in '+daysUntil(b.due)+' day(s)'} — ${money(b.amount)}</div><button class="btn btn-primary btn-sm" onclick="markPaid('${b.id}')">Mark paid</button></div>`));
+  if(!alerts.length) alerts.push('<div class="empty">All caught up! No overdue or urgent bills. ✅</div>');
+  $('alerts').innerHTML=alerts.join('');
+}
+
+function renderCalendar(){
+  const y=calCursor.getFullYear(), m=calCursor.getMonth();
+  $('calTitle').textContent=calCursor.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  const first=new Date(y,m,1), startDay=first.getDay();
+  const daysInMonth=new Date(y,m+1,0).getDate();
+  const daysPrev=new Date(y,m,0).getDate();
+  let html=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="dow">${d}</div>`).join('');
+  const totalCells=Math.ceil((startDay+daysInMonth)/7)*7;
+  for(let i=0;i<totalCells;i++){
+    let d, other=false;
+    if(i<startDay){ d=daysPrev-startDay+1+i; other=true; }
+    else if(i>=startDay+daysInMonth){ d=i-startDay-daysInMonth+1; other=true; }
+    else d=i-startDay+1;
+    const dt=new Date(y,m+(i<startDay?-1:i>=startDay+daysInMonth?1:0),d);
+    const ds=toStr(dt);
+    const evs=state.events.filter(e=>e.date===ds);
+    const bills=state.bills.filter(b=>b.due===ds);
+    const markers=[...bills.map(b=>`<div class="ev ${b.paid?'green':'amber'}">💳 ${esc(b.name)}${b.paid?' ✓':''}</div>`),...evs.map(e=>`<div class="ev ${e.color||''}">${esc(e.time?e.time+' ':'')}${esc(e.title)}</div>`)];
+    html+=`<button class="day ${other?'other':''} ${ds===todayStr()?'today':''} ${ds===selectedDate?'selected':''}" aria-label="${ds}: ${bills.length} bills, ${evs.length} events" onclick="selectDay('${ds}')">
+      <div class="num">${d}</div>${markers.slice(0,2).join('')}${markers.length>2?`<div class="small muted">+${markers.length-2} more</div>`:''}
+    </button>`;
+  }
+  $('calGrid').innerHTML=html;
+  $('evDate').value=selectedDate;
+  $('calBillDue').value=selectedDate;
+  $('selectedDayTitle').textContent='On '+fmtDate(selectedDate);
+  const dayBills=state.bills.filter(b=>b.due===selectedDate);
+  const dayEvents=state.events.filter(e=>e.date===selectedDate);
+  const billRows=dayBills.map(b=>{
+    const status=billStatus(b);
+    return `<div class="item"><div><b>💳 ${esc(b.name)}</b><div class="small muted">${money(b.amount)} • ${esc(b.cat)}${b.repeat&&b.repeat!=='none'?' • ↻ '+esc(repeatLabel(b.repeat)):''}</div></div><div class="actions"><span class="pill ${status.cls}">${status.label}</span>${b.paid?`<button class="btn btn-ghost btn-sm" onclick="unmarkPaid('${b.id}')">Undo paid</button>`:`<button class="btn btn-primary btn-sm" onclick="markPaid('${b.id}')">Mark paid</button>`}</div></div>`;
+  });
+  const eventRows=dayEvents.map(e=>`<div class="item"><div><b>📅 ${esc(e.title)}</b><div class="small muted">${esc(e.time||'All day')}${e.notes?' • '+esc(e.notes):''}</div></div></div>`);
+  $('selectedDayList').innerHTML=[...billRows,...eventRows].join('')||'<div class="empty">No bills or events on this day.</div>';
+  const upcoming=sortedEvents().filter(e=>daysUntil(e.date)>=0);
+  $('eventList').innerHTML=upcoming.map(e=>`
+    <div class="item"><div><div style="font-weight:700">${esc(e.title)}</div><div class="small muted">${fmtDate(e.date)}${e.time?' • '+esc(e.time):''}${e.notes?' • '+esc(e.notes):''}</div></div>
+    <div class="actions"><button class="btn btn-ghost btn-sm" onclick="delEvent('${e.id}')">Delete</button></div></div>`).join('')||'<div class="empty">No upcoming events. Add one on the left 👈</div>';
+}
+function changeMonth(n){ calCursor.setMonth(calCursor.getMonth()+n); renderCalendar(); }
+function goToday(){ calCursor=new Date(); calCursor.setDate(1); selectedDate=todayStr(); renderCalendar(); }
+function selectDay(ds){ selectedDate=ds; calCursor=parseDate(ds); calCursor.setDate(1); renderCalendar(); }
+function delEvent(id){ if(confirm('Delete this event?')){ state.events=state.events.filter(e=>e.id!==id); save(); renderAll(); toast('Event deleted'); } }
+
+function renderShopping(){
+  const q=($('shopSearch').value||'').toLowerCase();
+  let list=state.shopping.filter(s=>{
+    if(shopFilter==='todo'&&s.done) return false;
+    if(shopFilter==='done'&&!s.done) return false;
+    if(q&&!s.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const total=state.shopping.length, done=state.shopping.filter(s=>s.done).length;
+  const pct=total?Math.round(done/total*100):0;
+  $('shopProgress').style.width=pct+'%';
+  $('shopProgressText').textContent=`${done} of ${total} bought • ${pct}% done`;
+  $('shopList').innerHTML=list.map(s=>`
+    <div class="item ${s.done?'done':''}">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <input type="checkbox" ${s.done?'checked':''} onchange="toggleShop('${s.id}')" style="width:auto;margin-top:3px">
+        <div><span class="name" style="font-weight:700">${esc(s.name)}</span> <span class="small muted">× ${esc(s.qty)}</span><div class="small muted">${esc(s.cat)}</div></div>
+      </div>
+      <div class="actions"><span class="pill ${s.done?'green':'gray'}">${s.done?'Bought ✓':'To buy'}</span><button class="btn btn-ghost btn-sm" onclick="delShop('${s.id}')">Delete</button></div>
+    </div>`).join('')||'<div class="empty">Nothing here. Add an item above 👆</div>';
+}
+function toggleShop(id){ const s=state.shopping.find(x=>x.id===id); if(s){s.done=!s.done; save(); renderAll();} }
+function delShop(id){ state.shopping=state.shopping.filter(x=>x.id!==id); save(); renderAll(); }
+function clearDone(){ state.shopping=state.shopping.filter(s=>!s.done); save(); renderAll(); toast('Checked items cleared'); }
+
+// ---- Recipes ----
+function normName(s){ return String(s||'').trim().toLowerCase().replace(/\s+/g,' '); }
+function ingredientStatus(ing){
+  if(ing.have) return {key:'have',label:'✓ Already have',cls:'green'};
+  const matches=state.shopping.filter(s=>normName(s.name)===normName(ing.name));
+  if(matches.some(s=>!s.done)) return {key:'need',label:'🛒 On shopping list',cls:'amber'};
+  if(matches.length) return {key:'bought',label:'✓ Marked bought on list',cls:'green'};
+  return {key:'missing',label:'➕ Needs adding',cls:'gray'};
+}
+function renderRecipes(){
+  const el=$('recipeList');
+  if(!state.recipes.length){ el.innerHTML='<div class="empty">No recipes yet. Add one above 👆</div>'; return; }
+  el.innerHTML=state.recipes.map(r=>{
+    const ings=r.ingredients||[];
+    const need=ings.filter(i=>['need','missing'].includes(ingredientStatus(i).key)).length;
+    const ingHtml=ings.map((i,index)=>{
+      const st=ingredientStatus(i);
+      return `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)"><span><label style="display:inline;font-weight:normal"><input type="checkbox" style="width:auto" ${i.have?'checked':''} onchange="setIngredientHave('${r.id}',${index},this.checked)"> Already have: ${esc(i.name)}</label> <span class="small muted">— ${esc(i.qty||'1')}</span></span><span class="pill ${st.cls}">${st.label}</span></div>`;
+    }).join('');
+    return `<div class="item" style="flex-direction:column;align-items:stretch">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+        <div><div style="font-weight:800;font-size:16px">🍳 ${esc(r.name)}</div>
+        <div class="small muted">${ings.length} ingredients • ${need} need attention or buying</div></div>
+        <div class="actions">
+          <button class="btn btn-teal btn-sm" onclick="addRecipeToShopping('${r.id}')">🛒 Add missing to shopping list</button>
+          <button class="btn btn-ghost btn-sm" onclick="editRecipe('${r.id}')">Edit</button>
+          <button class="btn btn-ghost btn-sm" onclick="delRecipe('${r.id}')">Delete</button>
+        </div>
+      </div><div style="margin-top:8px">${ingHtml}</div>
+    </div>`;
+  }).join('');
+}
+function setIngredientHave(id,index,checked){
+  const r=state.recipes.find(x=>x.id===id);
+  if(r&&r.ingredients[index]){r.ingredients[index].have=checked; save(); renderAll();}
+}
+function delRecipe(id){ if(confirm('Delete this recipe? Shopping items will stay on your list.')){ state.recipes=state.recipes.filter(r=>r.id!==id); save(); renderAll(); toast('Recipe deleted'); } }
+function addRecipeToShopping(id){
+  const r=state.recipes.find(x=>x.id===id); if(!r) return;
+  let added=0;
+  (r.ingredients||[]).forEach(ing=>{
+    if(ingredientStatus(ing).key==='missing'){
+      state.shopping.unshift({id:uid(),name:ing.name,qty:ing.qty||'1',cat:'Other',done:false,forRecipe:r.name}); added++;
+    }
+  });
+  save(); renderAll();
+  toast(added?`Added ${added} item(s) for ${r.name} 🛒`:'No missing items to add');
+}
+
+function renderBills(){
+  const ym=todayStr().slice(0,7);
+  const unpaidMonth=state.bills.filter(b=>!b.paid&&b.due.startsWith(ym));
+  const overdue=state.bills.filter(b=>!b.paid&&daysUntil(b.due)<0);
+  const paidMonth=state.bills.filter(b=>b.paid&&b.paidDate&&b.paidDate.startsWith(ym));
+  $('billMonthTotal').textContent=money(unpaidMonth.reduce((s,b)=>s+Number(b.amount),0));
+  $('billMonthCount').textContent=unpaidMonth.length+' bill(s) due this month';
+  $('billOverdueTotal').textContent=money(overdue.reduce((s,b)=>s+Number(b.amount),0));
+  $('billOverdueCount').textContent=overdue.length+' overdue';
+  $('billPaidTotal').textContent=money(paidMonth.reduce((s,b)=>s+Number(b.amount),0));
+  $('billPaidCount').textContent=paidMonth.length+' paid this month';
+
+  // --- Weekly / Bi-weekly / Monthly totals (unpaid, upcoming) ---
+  const unpaid=state.bills.filter(b=>!b.paid);
+  const sum=list=>list.reduce((s,b)=>s+Number(b.amount),0);
+  const next7=unpaid.filter(b=>{const d=daysUntil(b.due);return d>=0&&d<=7});
+  const next14=unpaid.filter(b=>{const d=daysUntil(b.due);return d>=0&&d<=14});
+  const next30=unpaid.filter(b=>{const d=daysUntil(b.due);return d>=0&&d<=30});
+  $('billWeeklyTotal').textContent=money(sum(next7));
+  $('billWeeklyCount').textContent=next7.length+' bill(s) in next 7 days';
+  $('billBiweeklyTotal').textContent=money(sum(next14));
+  $('billBiweeklyCount').textContent=next14.length+' bill(s) in next 14 days';
+  $('billMonthlyTotal').textContent=money(sum(unpaidMonth));
+  $('billMonthlyCount').textContent=unpaidMonth.length+' bill(s) this month';
+  $('billNext30Total').textContent=money(sum(next30));
+  $('billNext30Count').textContent=next30.length+' bill(s) in next 30 days';
+
+  // --- Recurring bills: estimated monthly cost ---
+  const freq={weekly:{label:'Weekly',per:'per week',mult:52/12},biweekly:{label:'Every 2 weeks (bi-weekly)',per:'per 2 weeks',mult:26/12},semimonthly:{label:'Twice a month (1st & 15th)',per:'per payment',mult:2},monthly:{label:'Monthly',per:'per month',mult:1},yearly:{label:'Yearly',per:'per year',mult:1/12}};
+  let monthlyEstimate=0; const rows=[];
+  Object.keys(freq).forEach(k=>{
+    const items=unpaid.filter(b=>b.repeat===k);
+    if(!items.length) return;
+    const perPayment=sum(items);
+    const perMonth=perPayment*freq[k].mult;
+    monthlyEstimate+=perMonth;
+    rows.push(`<div class="item"><div><b>↻ ${freq[k].label}</b><div class="small muted">${items.length} bill(s): ${items.map(b=>esc(b.name)).join(', ')}</div></div><div style="text-align:right"><b>${money(perPayment)}</b> <span class="small muted">${freq[k].per}</span><br><span class="pill indigo">≈ ${money(perMonth)} / month</span></div></div>`);
+  });
+  const oneTime=unpaid.filter(b=>!b.repeat||b.repeat==='none');
+  if(oneTime.length) rows.push(`<div class="item"><div><b>One-time bills</b><div class="small muted">${oneTime.length} bill(s) — not included in monthly estimate</div></div><div style="text-align:right"><b>${money(sum(oneTime))}</b></div></div>`);
+  rows.push(`<div class="item" style="border:2px solid var(--primary);background:var(--hover)"><div><b>💰 Estimated total — all recurring bills</b><div class="small muted">What your repeating bills cost per month</div></div><div style="text-align:right;font-size:20px;font-weight:800">${money(monthlyEstimate)}<span class="small muted"> / month</span></div></div>`);
+  $('recurringBreakdown').innerHTML=rows.join('')||'<div class="empty">No unpaid bills yet. Add a bill below 👇</div>';
+
+  const q=($('billSearch').value||'').toLowerCase();
+  let list=sortedBills().filter(b=>{
+    if(billFilter==='unpaid'&&b.paid) return false;
+    if(billFilter==='paid'&&!b.paid) return false;
+    if(billFilter==='overdue'&&!( !b.paid&&daysUntil(b.due)<0)) return false;
+    if(q&&!b.name.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  $('billList').innerHTML=list.map(b=>{
+    const st=billStatus(b);
+    return `<div class="item ${b.paid?'done':''}">
+      <div><div style="font-weight:800">${esc(b.name)} <span class="pill indigo">${esc(b.cat)}</span> ${b.repeat&&b.repeat!=='none'?`<span class="pill gray">↻ ${esc(repeatLabel(b.repeat))}</span>`:''}</div>
+      <div class="small muted">Due: ${fmtDate(b.due)}${b.notes?' • '+esc(b.notes):''}${b.paid&&b.paidDate?' • Paid '+fmtDate(b.paidDate):''}</div></div>
+      <div style="text-align:right;min-width:130px"><div style="font-size:20px;font-weight:800">${money(b.amount)}</div><span class="pill ${st.cls}">${st.label}</span>
+      <div class="actions" style="justify-content:flex-end;margin-top:8px">
+        ${b.paid?`<button class="btn btn-ghost btn-sm" onclick="unmarkPaid('${b.id}')">Undo</button>`:`<button class="btn btn-primary btn-sm" onclick="markPaid('${b.id}')">✓ Mark paid</button>`}
+        <button class="btn btn-ghost btn-sm" onclick="delBill('${b.id}')">Delete</button>
+      </div></div></div>`;
+  }).join('')||'<div class="empty">No bills match. Add a bill above 👆</div>';
+}
+function markPaid(id){
+  const b=state.bills.find(x=>x.id===id); if(!b||b.paid) return;
+  b.paid=true; b.paidDate=todayStr();
+  const next=nextDueDate(b.due, b.repeat);
+  const alreadyCreated=b.nextBillId&&state.bills.some(x=>x.id===b.nextBillId);
+  if(next&&!alreadyCreated){
+    const nextId=uid(); b.nextBillId=nextId;
+    state.bills.push({...b,id:nextId,due:next,paid:false,paidDate:null,nextBillId:null});
+    toast(`Paid! Next bill added: ${fmtDate(next)} ↻`);
+  } else toast(alreadyCreated?'Marked paid ✓ • Next bill already exists':'Marked as paid ✓');
+  save(); renderAll();
+}
+function unmarkPaid(id){ const b=state.bills.find(x=>x.id===id); if(b){b.paid=false;b.paidDate=null;save();renderAll();} }
+function delBill(id){ if(confirm('Delete this bill?')){ state.bills=state.bills.filter(x=>x.id!==id); save(); renderAll(); toast('Bill deleted'); } }
+
+function renderAll(){ renderDashboard(); renderCalendar(); renderShopping(); renderRecipes(); renderBills(); }
+
+// Forms
+$('calBillDue').addEventListener('change',()=>{if($('calBillDue').value) selectDay($('calBillDue').value);});
+$('calBillForm').onsubmit=e=>{e.preventDefault();
+  const name=$('calBillName').value.trim(), due=$('calBillDue').value;
+  if(!name||!due){toast('Enter a bill name and due date');return;}
+  state.bills.push({id:uid(),name,amount:Number($('calBillAmount').value),due,cat:$('calBillCat').value,repeat:$('calBillRepeat').value,paid:false,notes:$('calBillNotes').value.trim()});
+  selectedDate=due; calCursor=parseDate(due); calCursor.setDate(1);
+  save(); e.target.reset(); renderAll(); toast('Bill added to Calendar and Bills 💳');
+};
+$('eventForm').onsubmit=e=>{e.preventDefault();
+  state.events.push({id:uid(),title:$('evTitle').value.trim(),date:$('evDate').value,time:$('evTime').value,color:$('evColor').value,notes:$('evNotes').value.trim()});
+  selectedDate=$('evDate').value; save(); renderAll(); e.target.reset(); $('evDate').value=selectedDate; toast('Event added 📅');
+};
+$('shopForm').onsubmit=e=>{e.preventDefault();
+  state.shopping.unshift({id:uid(),name:$('shopName').value.trim(),qty:$('shopQty').value.trim()||'1',cat:$('shopCat').value,done:false});
+  save(); renderAll(); e.target.reset(); $('shopQty').value='1'; toast('Added to shopping list 🛒');
+};
+$('quickShopForm').onsubmit=e=>{e.preventDefault();
+  const v=$('quickShopInput').value.trim(); if(!v)return;
+  state.shopping.unshift({id:uid(),name:v,qty:'1',cat:'Other',done:false});
+  save(); renderAll(); $('quickShopInput').value=''; toast('Added 🛒');
+};
+$('photoRecipeSearch').addEventListener('submit',e=>{
+  const dish=$('photoDishName').value.trim();
+  if(!dish){e.preventDefault();toast('Enter the dish name first');return;}
+  $('photoRecipeQuery').value=dish+' recipe';
+});
+let editingRecipeId=null;
+function parseImportedIngredient(line){
+  const text=String(line).trim();
+  // Keep the original wording when the quantity cannot be confidently separated.
+  const match=text.match(/^([\d¼½¾⅓⅔⅛⅜⅝⅞]+(?:[\s\/-]+[\d¼½¾⅓⅔⅛⅜⅝⅞]+)?(?:\s*(?:cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|pounds?|lbs?|grams?|g|kg|ml|liters?|litres?|cans?|cloves?|slices?|pieces?|packages?|pinch(?:es)?))?)\s+(?:of\s+)?(.+)$/i);
+  return match ? {name:match[2].trim(),qty:match[1].trim()} : {name:text,qty:'1'};
+}
+async function importRecipeLink(url){
+  const status=$('importRecipeStatus'), button=$('importRecipeButton');
+  status.textContent='Importing recipe…'; button.disabled=true;
+  try{
+    const res=await fetch('./api/import-recipe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+    let data; try {data=await res.json()} catch (_) {throw new Error('The import server is unavailable. Use an HTTPS host running the Life Organizer server.');}
+    if(!res.ok) throw new Error(data.error||'Could not import this recipe.');
+    if(!data.name||!Array.isArray(data.ingredients)||!data.ingredients.length) throw new Error('No ingredients were found.');
+    const ingredients=data.ingredients.map(parseImportedIngredient).filter(i=>i.name);
+    state.recipes.push({id:uid(),name:data.name,ingredients,source:data.source});
+    save(); renderAll();
+    status.textContent='Imported “'+data.name+'”! Check the ingredients and quantities below, then add missing items to your shopping list.';
+    toast('Recipe imported 🍳');
+  }catch(err){status.textContent=(err.message||'Could not import this recipe.')+' You can enter the recipe manually below.';}
+  finally{button.disabled=false;}
+}
+$('importRecipeForm').addEventListener('submit',e=>{e.preventDefault();importRecipeLink($('importRecipeUrl').value.trim());});
+function editRecipe(id){
+  const r=state.recipes.find(x=>x.id===id); if(!r)return;
+  editingRecipeId=id; $('recipeName').value=r.name;
+  $('recipeIngredients').value=r.ingredients.map(i=>i.name+' | '+(i.qty||'1')).join('\n');
+  $('recipeSaveButton').textContent='Save recipe changes'; $('recipeCancelEdit').hidden=false;
+  $('recipeForm').scrollIntoView({behavior:'smooth',block:'center'}); $('recipeName').focus();
+}
+function cancelRecipeEdit(){editingRecipeId=null; $('recipeForm').reset(); $('recipeSaveButton').textContent='＋ Add Recipe'; $('recipeCancelEdit').hidden=true;}
+function receiveSharedRecipe(){
+  const params=new URLSearchParams(location.search);
+  if(!['share_title','share_text','share_url'].some(k=>params.has(k)))return;
+  const shared=[params.get('share_url'),params.get('share_text'),params.get('share_title')].filter(Boolean).join(' ');
+  history.replaceState(null,'',location.pathname+location.hash);
+  showView('shopping');
+  const match=shared.match(/https?:\/\/[^\s<>]+/i);
+  if(!match){$('importRecipeStatus').textContent='No recipe link was shared. Open a recipe page and share its link, or enter the ingredients manually below.';return;}
+  const url=match[0].replace(/[),.]+$/,''); $('importRecipeUrl').value=url;
+  importRecipeLink(url);
+}
+$('recipeForm').onsubmit=e=>{e.preventDefault();
+  const name=$('recipeName').value.trim();
+  const ingredients=$('recipeIngredients').value.split(/\r?\n/).map(line=>{
+    const parts=line.split('|'); return {name:(parts.shift()||'').trim(),qty:parts.join('|').trim()||'1'};
+  }).filter(i=>i.name);
+  if(!name||!ingredients.length){toast('Enter a recipe name and at least one ingredient');return;}
+  const existing=editingRecipeId&&state.recipes.find(r=>r.id===editingRecipeId);
+  if(existing){
+    ingredients.forEach(i=>{const old=existing.ingredients.find(x=>normName(x.name)===normName(i.name)); if(old&&old.have)i.have=true;});
+    existing.name=name; existing.ingredients=ingredients;
+  } else state.recipes.push({id:uid(),name,ingredients});
+  save(); renderAll(); cancelRecipeEdit(); toast(existing?'Recipe updated 🍳':'Recipe added 🍳');
+};
+$('billForm').onsubmit=e=>{e.preventDefault();
+  state.bills.push({id:uid(),name:$('billName').value.trim(),amount:Number($('billAmount').value),due:$('billDue').value,cat:$('billCat').value,repeat:$('billRepeat').value,paid:false,notes:$('billNotes').value.trim()});
+  save(); renderAll(); e.target.reset(); toast('Bill added 💳');
+};
+$('shopFilters').addEventListener('click',e=>{ if(e.target.dataset.f){shopFilter=e.target.dataset.f; document.querySelectorAll('#shopFilters button').forEach(b=>b.classList.toggle('active',b===e.target)); renderShopping();} });
+$('billFilters').addEventListener('click',e=>{ if(e.target.dataset.f){billFilter=e.target.dataset.f; document.querySelectorAll('#billFilters button').forEach(b=>b.classList.toggle('active',b===e.target)); renderBills();} });
+$('shopSearch').oninput=renderShopping; $('billSearch').oninput=renderBills;
+
+function exportData(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='life-organizer-backup.json'; a.click();
+}
+function validBackup(data){
+  const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  const text=(x,max=2000)=>typeof x==='string'&&x.length<=max;
+  const id=x=>text(x,100)&&/^[A-Za-z0-9_-]+$/.test(x);
+  const date=x=>{if(!text(x,10)||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;const d=new Date(x+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===x;};
+  const rows=x=>Array.isArray(x)&&x.length<=5000;
+  const distinct=x=>new Set(x.map(item=>item.id)).size===x.length;
+  if(!isObj(data)||!rows(data.events)||!rows(data.shopping)||!rows(data.bills)||!(data.recipes===undefined||rows(data.recipes)))return false;
+  if(![data.events,data.shopping,data.bills,data.recipes||[]].every(distinct))return false;
+  if(!data.events.every(e=>isObj(e)&&id(e.id)&&text(e.title,500)&&date(e.date)&&text(e.time||'',20)&&text(e.notes||'')&&['indigo','teal','pink','amber','green',''].includes(e.color||'')))return false;
+  if(!data.shopping.every(s=>isObj(s)&&id(s.id)&&text(s.name,500)&&text(String(s.qty??''),500)&&text(s.cat||'',500)&&typeof s.done==='boolean'))return false;
+  if(!data.bills.every(b=>isObj(b)&&id(b.id)&&text(b.name,500)&&date(b.due)&&Number.isFinite(Number(b.amount))&&Number(b.amount)>=0&&text(b.cat||'',500)&&text(b.notes||'')&&typeof b.paid==='boolean'&&(!b.paidDate||date(b.paidDate))&&['none','weekly','biweekly','semimonthly','monthly','yearly',''].includes(b.repeat||'')))return false;
+  if(!(data.recipes||[]).every(r=>isObj(r)&&id(r.id)&&text(r.name,500)&&rows(r.ingredients)&&r.ingredients.every(i=>isObj(i)&&text(i.name,500)&&text(String(i.qty??''),500))))return false;
+  return true;
+}
+$('backupFile').addEventListener('change',async e=>{
+  const input=e.target, file=input.files&&input.files[0]; if(!file)return;
+  try{
+    if(file.size>5*1024*1024)throw new Error('Backup is too large (maximum 5 MB).');
+    const data=JSON.parse(await file.text());
+    if(!validBackup(data))throw new Error('This is not a valid Life Organizer backup.');
+    if(!confirm('Replace the current events, shopping list, bills and recipes with this backup? This cannot be undone.'))return;
+    state=data; if(!state.recipes)state.recipes=[];
+    save(); renderAll(); toast('Backup imported successfully ✓');
+  }catch(err){alert('Could not import backup: '+(err.message||'Invalid file.'));}
+  finally{input.value='';}
+});
+function resetDemo(){ if(confirm('Replace everything with demo data?')){ state=seed(); save(); renderAll(); toast('Demo data restored'); } }
+function clearAll(){ if(confirm('Delete ALL events, shopping items, bills and recipes? This cannot be undone.')){ state={events:[],shopping:[],bills:[],recipes:[]}; save(); renderAll(); toast('Everything cleared'); } }
+
+// ---- 8 a.m. background reminders ----
+const REMINDER_TOKEN_KEY='lifeOrganizer_reminderToken';
+let reminderQueue=Promise.resolve();
+function reminderItems(){
+  return [...state.events.filter(e=>e.date&&e.id).map(e=>({kind:'event',id:e.id,date:e.date})),
+          ...state.bills.filter(b=>!b.paid&&b.due&&b.id).map(b=>({kind:'bill',id:b.id,date:b.due}))];
+}
+function reminderTimezone(){ return Intl.DateTimeFormat().resolvedOptions().timeZone; }
+function reminderStatus(text){ $('reminderStatus').textContent=text; }
+async function reminderApi(path,body){
+  let res;
+  try{res=await fetch('./api/reminders/'+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
+  catch(_){throw new Error('Cannot reach the reminder server. Reconnect and open the app to sync.');}
+  let data; try{data=await res.json();}catch(_){throw new Error('Reminder server unavailable. Use a host running the updated server.');}
+  if(!res.ok)throw new Error(data.error||'Reminder server error.');
+  return data;
+}
+function scheduleReminderSync(){
+  const token=localStorage.getItem(REMINDER_TOKEN_KEY); if(!token)return;
+  reminderQueue=reminderQueue.catch(()=>{}).then(async()=>{
+    if(localStorage.getItem(REMINDER_TOKEN_KEY)!==token)return;
+    try{
+      await reminderApi('sync',{token,timezone:reminderTimezone(),items:reminderItems()});
+      reminderStatus('Reminders enabled and synced for 8:00 a.m. ('+reminderTimezone()+').');
+    }catch(err){reminderStatus('⚠ '+err.message+' Your latest changes may not be reflected in reminders.');}
+  });
+}
+function decodeKey(key){const s=(key+'='.repeat((4-key.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+$('enableReminders').addEventListener('click',async()=>{
+  const button=$('enableReminders'); button.disabled=true;
+  try{
+    if(!window.isSecureContext||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Web Push requires an installed app or supported browser on HTTPS.');
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted')throw new Error('Notification permission was not granted. Enable it in your Android or browser settings.');
+    reminderStatus('Setting up reminders…');
+    const key=(await reminderApi('key')).publicKey;
+    if(!key)throw new Error('Reminder server did not provide a push key.');
+    const reg=await navigator.serviceWorker.register('sw.js'); await reg.update();
+    const ready=await navigator.serviceWorker.ready;
+    let sub=await ready.pushManager.getSubscription();
+    if(sub){
+      const old=sub.options.applicationServerKey;
+      const wanted=decodeKey(key);
+      if(old&&([...new Uint8Array(old)].join(',')!==[...wanted].join(','))){await sub.unsubscribe();sub=null;}
+    }
+    if(!sub)sub=await ready.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(key)});
+    const data=await reminderApi('subscribe',{subscription:sub.toJSON(),timezone:reminderTimezone(),items:reminderItems()});
+    localStorage.setItem(REMINDER_TOKEN_KEY,data.token);
+    reminderStatus('Reminders enabled and synced for 8:00 a.m. ('+reminderTimezone()+').');
+    scheduleReminderSync();
+  }catch(err){reminderStatus('⚠ '+(err.message||'Could not enable reminders.'));}
+  finally{button.disabled=false;}
+});
+$('testReminders').addEventListener('click',async()=>{
+  const token=localStorage.getItem(REMINDER_TOKEN_KEY); if(!token){reminderStatus('Enable reminders first.');return;}
+  try{await reminderApi('test',{token});reminderStatus('Test sent. Check your device notifications.');}
+  catch(err){reminderStatus('⚠ '+err.message);}
+});
+$('disableReminders').addEventListener('click',async()=>{
+  const token=localStorage.getItem(REMINDER_TOKEN_KEY);
+  try{
+    await reminderQueue;
+    if(token)await reminderApi('unsubscribe',{token});
+    if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration(); if(reg){const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();}}
+    localStorage.removeItem(REMINDER_TOKEN_KEY); reminderStatus('Reminders are off.');
+  }catch(err){reminderStatus('⚠ Could not turn off reminders: '+err.message+' Reconnect and try again.');}
+});
+window.addEventListener('online',scheduleReminderSync);
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='OPEN_CALENDAR')showView('calendar');});
+
+// ---- Dark mode ----
+function applyTheme(){
+  const dark=document.documentElement.classList.contains('dark');
+  $('themeToggle').textContent=dark?'☀️ Light':'🌙 Dark';
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', dark?'#0f1117':'#6366f1');
+}
+$('themeToggle').addEventListener('click',()=>{
+  const dark=document.documentElement.classList.toggle('dark');
+  try{localStorage.setItem('lifeOrganizer_theme', dark?'dark':'light')}catch(e){}
+  applyTheme(); toast(dark?'Dark mode on 🌙':'Light mode on ☀️');
+});
+applyTheme();
+
+// Init
+$('todayDate').textContent=new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+$('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long'});
+$('evDate').value=todayStr(); $('billDue').value=todayStr();
+renderAll();
+if(location.hash==='#calendar') showView('calendar');
+if(localStorage.getItem(REMINDER_TOKEN_KEY)) scheduleReminderSync();
+receiveSharedRecipe();
+
+// ---- Android PWA: install + offline ----
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',(e)=>{
+  e.preventDefault(); deferredInstall=e;
+  document.getElementById('installBanner').style.display='block';
+});
+document.getElementById('installBtn').addEventListener('click', async ()=>{
+  if(deferredInstall){ deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall=null; document.getElementById('installBanner').style.display='none'; }
+  else { alert('To install on Android:\n1. Tap the ⋮ menu in Chrome\n2. Tap "Install app" or "Add to Home screen"\n3. Tap Install'); }
+});
+window.addEventListener('appinstalled', ()=>{ document.getElementById('installBanner').style.display='none'; toast('Installed! 🎉 Find it on your home screen.'); });
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+  window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
